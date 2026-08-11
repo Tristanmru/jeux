@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tristan's Game</title>
+<style>
+    * {
+        box-sizing: border-box;
+    }
+    body {
+        margin: 0;
+        overflow: hidden;
+        font-family: Arial, sans-serif;
+        background: #111;
+        color: white;
+    }
+    /* MENU */
+    #menu {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background: linear-gradient(135deg, #111827, #1e3a8a);
+        z-index: 10;
+    }
+    #menu h1 {
+        font-size: 60px;
+        margin: 0 0 10px;
+        text-shadow: 0 0 20px #60a5fa;
+    }
+    #menu p {
+        font-size: 20px;
+        color: #cbd5e1;
+    }
+    #playButton {
+        margin-top: 30px;
+        padding: 18px 60px;
+        font-size: 25px;
+        font-weight: bold;
+        border: none;
+        border-radius: 12px;
+        background: #3b82f6;
+        color: white;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+    #playButton:hover {
+        transform: scale(1.08);
+        background: #60a5fa;
+    }
+    .creator {
+        position: absolute;
+        bottom: 25px;
+        font-size: 16px;
+        color: #94a3b8;
+    }
+    /* JEU */
+    #game {
+        display: none;
+        width: 100vw;
+        height: 100vh;
+        position: relative;
+        background:
+            radial-gradient(circle at center, #172554 0%, #020617 70%);
+    }
+    #player {
+        position: absolute;
+        width: 45px;
+        height: 45px;
+        background: #22c55e;
+        border-radius: 10px;
+        box-shadow: 0 0 20px #22c55e;
+    }
+    .enemy {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        background: #ef4444;
+        border-radius: 50%;
+        box-shadow: 0 0 15px #ef4444;
+    }
+    #score {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        font-size: 25px;
+        font-weight: bold;
+    }
+    #instructions {
+        position: absolute;
+        top: 55px;
+        left: 20px;
+        color: #94a3b8;
+    }
+    #gameOver {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.8);
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        z-index: 5;
+    }
+    #gameOver h2 {
+        font-size: 55px;
+        margin: 0;
+        color: #ef4444;
+    }
+    #gameOver p {
+        font-size: 25px;
+    }
+    #restart {
+        padding: 15px 40px;
+        font-size: 20px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        background: #3b82f6;
+        color: white;
+    }
+</style>
+</head>
+<body>
+<!-- MENU -->
+<div id="menu">
+    <h1>TRISTAN'S GAME</h1>
+    <p>Survive as long as you can!</p>
+    <button id="playButton" onclick="startGame()">
+        PLAY
+    </button>
+    <div class="creator">
+        Created by Tristan
+    </div>
+</div>
+<!-- JEU -->
+<div id="game">
+    <div id="score">
+        Score: 0
+    </div>
+    <div id="instructions">
+        Use W A S D or the arrow keys to move
+    </div>
+    <div id="player"></div>
+</div>
+<!-- GAME OVER -->
+<div id="gameOver">
+    <h2>GAME OVER</h2>
+    <p id="finalScore">
+        Score: 0
+    </p>
+    <button id="restart" onclick="startGame()">
+        PLAY AGAIN
+    </button>
+</div>
+<script>
+    const menu = document.getElementById("menu");
+    const game = document.getElementById("game");
+    const player = document.getElementById("player");
+    const scoreText = document.getElementById("score");
+    const gameOver = document.getElementById("gameOver");
+    const finalScore = document.getElementById("finalScore");
+    let playerX;
+    let playerY;
+    let score = 0;
+    let gameRunning = false;
+    let keys = {};
+    let enemies = [];
+    let enemyTimer;
+    let scoreTimer;
+    /* TOUCHES */
+    document.addEventListener("keydown", function(event) {
+        keys[event.key.toLowerCase()] = true;
+    });
+    document.addEventListener("keyup", function(event) {
+        keys[event.key.toLowerCase()] = false;
+    });
+    /* COMMENCER LE JEU */
+    function startGame() {
+        menu.style.display = "none";
+        gameOver.style.display = "none";
+        game.style.display = "block";
+        score = 0;
+        scoreText.textContent = "Score: 0";
+        playerX = window.innerWidth / 2 - 22;
+        playerY = window.innerHeight / 2 - 22;
+        player.style.left = playerX + "px";
+        player.style.top = playerY + "px";
+        /* Supprimer les anciens ennemis */
+        enemies.forEach(enemy => enemy.element.remove());
+        enemies = [];
+        gameRunning = true;
+        clearInterval(enemyTimer);
+        clearInterval(scoreTimer);
+        enemyTimer = setInterval(createEnemy, 900);
+        scoreTimer = setInterval(function() {
+            if (gameRunning) {
+                score++;
+                scoreText.textContent = "Score: " + score;
+            }
+        }, 1000);
+        gameLoop();
+    }
+    /* CRÉER UN ENNEMI */
+    function createEnemy() {
+        if (!gameRunning) return;
+        const enemy = document.createElement("div");
+        enemy.className = "enemy";
+        game.appendChild(enemy);
+        let side = Math.floor(Math.random() * 4);
+        let x;
+        let y;
+        if (side === 0) {
+            x = -50;
+            y = Math.random() * window.innerHeight;
+        }
+        if (side === 1) {
+            x = window.innerWidth + 50;
+            y = Math.random() * window.innerHeight;
+        }
+        if (side === 2) {
+            x = Math.random() * window.innerWidth;
+            y = -50;
+        }
+        if (side === 3) {
+            x = Math.random() * window.innerWidth;
+            y = window.innerHeight + 50;
+        }
+        enemy.style.left = x + "px";
+        enemy.style.top = y + "px";
+        enemies.push({
+            element: enemy,
+            x: x,
+            y: y,
+            speed: 1.5 + Math.random() * 1.5
+        });
+    }
+    /* BOUCLE DU JEU */
+    function gameLoop() {
+        if (!gameRunning) return;
+        /* MOUVEMENT DU JOUEUR */
+        const speed = 5;
+        if (keys["arrowup"] || keys["w"]) {
+            playerY -= speed;
+        }
+        if (keys["arrowdown"] || keys["s"]) {
+            playerY += speed;
+        }
+        if (keys["arrowleft"] || keys["a"]) {
+            playerX -= speed;
+        }
+        if (keys["arrowright"] || keys["d"]) {
+            playerX += speed;
+        }
+        /* EMPÊCHER DE SORTIR DE L'ÉCRAN */
+        playerX = Math.max(
+            0,
+            Math.min(
+                window.innerWidth - 45,
+                playerX
+            )
+        );
+        playerY = Math.max(
+            0,
+            Math.min(
+                window.innerHeight - 45,
+                playerY
+            )
+        );
+        player.style.left = playerX + "px";
+        player.style.top = playerY + "px";
+        /* ENNEMIS */
+        enemies.forEach(enemy => {
+            let dx = playerX - enemy.x;
+            let dy = playerY - enemy.y;
+            let distance = Math.sqrt(dx * dx + dy * dy);
+            enemy.x += (dx / distance) * enemy.speed;
+            enemy.y += (dy / distance) * enemy.speed;
+            enemy.element.style.left = enemy.x + "px";
+            enemy.element.style.top = enemy.y + "px";
+            /* COLLISION */
+            if (distance < 55) {
+                endGame();
+            }
+        });
+        requestAnimationFrame(gameLoop);
+    }
+    /* FIN DU JEU */
+    function endGame() {
+        if (!gameRunning) return;
+        gameRunning = false;
+        clearInterval(enemyTimer);
+        clearInterval(scoreTimer);
+        finalScore.textContent = "Your score: " + score;
+        gameOver.style.display = "flex";
+    }
+</script>
+</body>
+</html>
